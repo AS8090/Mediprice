@@ -1,0 +1,653 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<link rel="manifest" href="./manifest.json">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediPrice Advanced Pro</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f1f5f9;color:#172554}
+header{background:linear-gradient(120deg,#123c69,#2563eb,#7048c9);color:white;padding:22px}
+header h1{margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px;background:white;padding:12px;position:sticky;top:0}
+nav button{border:0;padding:11px 14px;border-radius:8px;background:#e0e7ff;color:#1e40af;font-weight:bold}
+nav button.active{background:#2563eb;color:white}
+main{max-width:1200px;margin:auto;padding:18px}
+.page{display:none}
+.page.active{display:block}
+.panel,.card{background:white;padding:17px;border-radius:12px;margin-bottom:15px;box-shadow:0 3px 12px #0001}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.card strong{display:block;color:#2563eb;font-size:25px;margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+label{font-size:13px;font-weight:bold;display:block}
+input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;margin:5px 0 12px}
+button{cursor:pointer}
+.action{background:#2563eb;color:white;border:0;padding:11px 15px;border-radius:8px;margin:4px}
+.green{background:#059669}
+.red{background:#dc2626}
+.purple{background:#7048c9}
+table{width:100%;border-collapse:collapse;min-width:550px;background:white}
+th,td{padding:10px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:13px}
+th{background:#dbeafe;color:#1e40af}
+.tablebox{overflow-x:auto;margin-top:12px}
+.notice{background:#fff7ed;padding:12px;border-radius:8px;color:#9a3412}
+#billPreview{background:white;padding:18px;margin-top:15px;border:1px dashed #94a3b8}
+footer{text-align:center;color:#64748b;padding:20px}
+@media print{
+body *{visibility:hidden}
+#billPreview,#billPreview *{visibility:visible}
+#billPreview{position:absolute;top:0;left:0;width:100%;border:0}
+}
+</style>
+</head>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js");
+  });
+}
+</script>
+<body>
+
+<header>
+<h1>💊 MediPrice Advanced Pro</h1>
+<p>Medical Store Management System</p>
+</header>
+
+<nav>
+<button class="active" onclick="showPage('dashboard',this)">Dashboard</button>
+<button onclick="showPage('billing',this)">Billing</button>
+<button onclick="showPage('stock',this)">Medicine Stock</button>
+<button onclick="showPage('purchase',this)">Purchase</button>
+<button onclick="showPage('suppliers',this)">Suppliers</button>
+<button onclick="showPage('customers',this)">Customers</button>
+<button onclick="showPage('expenses',this)">Expenses</button>
+<button onclick="showPage('reports',this)">Reports</button>
+<button onclick="showPage('backup',this)">Backup</button>
+</nav>
+
+<main>
+
+<section id="dashboard" class="page active">
+<h2>📊 Dashboard</h2>
+<div class="cards">
+<div class="card">Total Sales<strong id="dSales">₹0</strong></div>
+<div class="card">Total Bills<strong id="dBills">0</strong></div>
+<div class="card">Medicines<strong id="dMeds">0</strong></div>
+<div class="card">Low Stock<strong id="dLow">0</strong></div>
+<div class="card">Customer Due<strong id="dDue">₹0</strong></div>
+<div class="card">Expenses<strong id="dExp">₹0</strong></div>
+</div>
+<div class="panel">
+<h3>⚠️ Stock और Expiry Alerts</h3>
+<div id="alerts">अभी कोई अलर्ट नहीं।</div>
+</div>
+</section>
+
+<section id="billing" class="page">
+<h2>🧾 Medicine Billing</h2>
+<div class="panel">
+<div class="grid">
+<div><label>Customer Name</label><input id="bCustomer"></div>
+<div><label>Mobile Number</label><input id="bMobile"></div>
+<div><label>Medicine</label><select id="bMedicine"></select></div>
+<div><label>Quantity</label><input id="bQty" type="number" min="1" value="1"></div>
+</div>
+<button class="action" onclick="addCart()">Add to Bill</button>
+<div class="tablebox"><table>
+<thead><tr><th>Medicine</th><th>Qty</th><th>Rate</th><th>GST</th><th>Total</th><th>Action</th></tr></thead>
+<tbody id="cartTable"></tbody>
+</table></div>
+<div class="grid">
+<div><label>Payment Mode</label>
+<select id="bMode"><option>Cash</option><option>UPI</option><option>Card</option><option>Credit</option></select></div>
+<div><label>Amount Paid</label><input id="bPaid" type="number" min="0" value="0"></div>
+</div>
+<button class="action green" onclick="saveBill()">Save Bill</button>
+<button class="action purple" onclick="printBill()">Print / PDF</button>
+<div id="billPreview"></div>
+</div>
+</section>
+
+<section id="stock" class="page">
+<h2>📦 Medicine Stock</h2>
+<div class="panel">
+<h3>Add Medicine</h3>
+<div class="grid">
+<div><label>Medicine Name</label><input id="mName"></div>
+<div><label>Company</label><input id="mCompany"></div>
+<div><label>Batch Number</label><input id="mBatch"></div>
+<div><label>Expiry Date</label><input id="mExpiry" type="date"></div>
+<div><label>Purchase Price</label><input id="mBuy" type="number" min="0"></div>
+<div><label>Selling Price</label><input id="mPrice" type="number" min="0"></div>
+<div><label>GST Rate (%)</label><input id="mGst" type="number" min="0" value="5"></div>
+<div><label>Quantity</label><input id="mQty" type="number" min="0"></div>
+</div>
+<button class="action green" onclick="addMedicine()">Add Medicine</button>
+</div>
+<div class="panel">
+<h3>Stock List</h3>
+<input id="stockSearch" placeholder="Search medicine..." oninput="renderStock()">
+<div class="tablebox"><table>
+<thead><tr><th>Name</th><th>Company</th><th>Batch</th><th>Expiry</th><th>Buy</th><th>Sell</th><th>GST</th><th>Qty</th><th>Action</th></tr></thead>
+<tbody id="stockTable"></tbody>
+</table></div>
+</div>
+</section>
+
+<section id="purchase" class="page">
+<h2>🛒 Purchase Management</h2>
+<div class="panel">
+<div class="grid">
+<div><label>Supplier</label><select id="pSupplier"></select></div>
+<div><label>Medicine</label><select id="pMedicine"></select></div>
+<div><label>Purchase Quantity</label><input id="pQty" type="number" min="1" value="1"></div>
+<div><label>Purchase Rate</label><input id="pRate" type="number" min="0"></div>
+</div>
+<button class="action green" onclick="purchaseMedicine()">Save Purchase</button>
+</div>
+<div class="panel">
+<h3>Purchase History</h3>
+<div class="tablebox"><table>
+<thead><tr><th>Date</th><th>Supplier</th><th>Medicine</th><th>Qty</th><th>Rate</th><th>Total</th></tr></thead>
+<tbody id="purchaseTable"></tbody>
+</table></div>
+</div>
+</section>
+
+<section id="suppliers" class="page">
+<h2>🚚 Supplier Management</h2>
+<div class="panel">
+<label>Supplier Name</label><input id="sName">
+<label>Mobile</label><input id="sMobile">
+<label>Address</label><input id="sAddress">
+<button class="action green" onclick="addSupplier()">Add Supplier</button>
+<div class="tablebox"><table>
+<thead><tr><th>Name</th><th>Mobile</th><th>Address</th><th>Action</th></tr></thead>
+<tbody id="supplierTable"></tbody>
+</table></div>
+</div>
+</section>
+
+<section id="customers" class="page">
+<h2>👥 Customer Management</h2>
+<div class="panel">
+<label>Customer Name</label><input id="cName">
+<label>Mobile</label><input id="cMobile">
+<button class="action green" onclick="addCustomer()">Add Customer</button>
+<div class="tablebox"><table>
+<thead><tr><th>Name</th><th>Mobile</th><th>Total Due</th></tr></thead>
+<tbody id="customerTable"></tbody>
+</table></div>
+</div>
+</section>
+
+<section id="expenses" class="page">
+<h2>💰 Expense Management</h2>
+<div class="panel">
+<label>Expense Details</label><input id="eName" placeholder="Rent, electricity etc.">
+<label>Amount (₹)</label><input id="eAmount" type="number" min="0">
+<button class="action green" onclick="addExpense()">Add Expense</button>
+<div class="tablebox"><table>
+<thead><tr><th>Date</th><th>Details</th><th>Amount</th></tr></thead>
+<tbody id="expenseTable"></tbody>
+</table></div>
+</div>
+</section>
+
+<section id="reports" class="page">
+<h2>📈 Reports</h2>
+<div class="cards">
+<div class="card">Total Sales<strong id="rSales">₹0</strong></div>
+<div class="card">Total Purchase<strong id="rPurchase">₹0</strong></div>
+<div class="card">Total Expenses<strong id="rExpense">₹0</strong></div>
+<div class="card">Pending Due<strong id="rDue">₹0</strong></div>
+</div>
+<div class="panel">
+<h3>Bill History</h3>
+<div class="tablebox"><table>
+<thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Total</th><th>Paid</th><th>Due</th><th>Action</th></tr></thead>
+<tbody id="billHistory"></tbody>
+</table></div>
+</div>
+</section>
+
+<section id="backup" class="page">
+<h2>💾 Backup & Restore</h2>
+<div class="panel">
+<p>अपना डेटा JSON फाइल में सुरक्षित करें।</p>
+<button class="action green" onclick="downloadBackup()">Download Backup</button>
+<label>Backup JSON फाइल चुनें</label>
+<input type="file" id="restoreFile" accept=".json,application/json">
+<button class="action purple" onclick="restoreBackup()">Restore Backup</button>
+<div class="notice">Restore करने से मौजूदा डेटा बदल सकता है। पहले बैकअप रखें।</div>
+</div>
+</section>
+
+</main>
+<footer>MediPrice Advanced Pro – Learning & Testing Edition</footer>
+
+
+<script>
+const KEY = "mediprice_advanced_pro_v2";
+
+let data = JSON.parse(localStorage.getItem(KEY) || "null") || {
+  medicines: [],
+  suppliers: [],
+  customers: [],
+  purchases: [],
+  expenses: [],
+  bills: [],
+  nextInvoice: 1001
+};
+
+let cart = [];
+let lastBill = null;
+
+const money = n => "₹" + Number(n || 0).toFixed(2);
+const today = () => new Date().toISOString().slice(0,10);
+
+function safe(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+function saveData() {
+  localStorage.setItem(KEY, JSON.stringify(data));
+  renderAll();
+}
+
+function showPage(id, btn) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+  if(btn) btn.classList.add("active");
+  renderAll();
+}
+
+function addMedicine() {
+  let name = mName.value.trim();
+  let qty = Number(mQty.value);
+  let buy = Number(mBuy.value);
+  let price = Number(mPrice.value);
+  let gst = Number(mGst.value);
+
+  if(!name || qty < 0 || buy < 0 || price < 0 || gst < 0 ||
+     !Number.isFinite(qty + buy + price + gst)) {
+    alert("सही Medicine जानकारी भरें।");
+    return;
+  }
+
+  data.medicines.push({
+    id: Date.now(),
+    name,
+    company: mCompany.value.trim(),
+    batch: mBatch.value.trim(),
+    expiry: mExpiry.value,
+    buy, price, gst, qty
+  });
+
+  ["mName","mCompany","mBatch","mExpiry","mBuy","mPrice","mQty"].forEach(id =>
+    document.getElementById(id).value = ""
+  );
+  mGst.value = 5;
+  saveData();
+  alert("Medicine Stock में जुड़ गई!");
+}
+
+function deleteMedicine(id) {
+  if(!confirm("क्या इस Medicine को हटाना चाहते हैं?")) return;
+  data.medicines = data.medicines.filter(m => m.id !== id);
+  saveData();
+}
+
+function renderStock() {
+  let q = stockSearch.value.toLowerCase();
+  stockTable.innerHTML = data.medicines
+    .filter(m => (m.name + " " + m.company + " " + m.batch).toLowerCase().includes(q))
+    .map(m => `<tr>
+      <td>${safe(m.name)}</td>
+      <td>${safe(m.company)}</td>
+      <td>${safe(m.batch)}</td>
+      <td>${safe(m.expiry)}</td>
+      <td>${money(m.buy)}</td>
+      <td>${money(m.price)}</td>
+      <td>${m.gst}%</td>
+      <td>${m.qty}</td>
+      <td><button class="action red" onclick="deleteMedicine(${m.id})">Delete</button></td>
+    </tr>`).join("");
+}
+
+function renderSelects() {
+  bMedicine.innerHTML = '<option value="">Select Medicine</option>' +
+    data.medicines.map(m => `<option value="${m.id}">${safe(m.name)} (Stock: ${m.qty})</option>`).join("");
+
+  pMedicine.innerHTML = '<option value="">Select Medicine</option>' +
+    data.medicines.map(m => `<option value="${m.id}">${safe(m.name)}</option>`).join("");
+
+  pSupplier.innerHTML = '<option value="">Select Supplier</option>' +
+    data.suppliers.map(s => `<option value="${s.id}">${safe(s.name)}</option>`).join("");
+}
+
+function addCart() {
+  let id = Number(bMedicine.value);
+  let qty = Number(bQty.value);
+  let m = data.medicines.find(x => x.id === id);
+
+  if(!m) return alert("पहले Medicine चुनें।");
+  if(!Number.isInteger(qty) || qty < 1) return alert("सही Quantity डालें।");
+  if(qty > m.qty) return alert("इतना Stock उपलब्ध नहीं है।");
+
+  let old = cart.find(x => x.id === id);
+  if(old) {
+    if(old.qty + qty > m.qty) return alert("इतना Stock उपलब्ध नहीं है।");
+    old.qty += qty;
+  } else {
+    cart.push({
+      id: m.id,
+      name: m.name,
+      price: m.price,
+      gst: m.gst,
+      qty
+    });
+  }
+  renderCart();
+  bQty.value = 1;
+}
+
+function removeCart(id) {
+  cart = cart.filter(x => x.id !== id);
+  renderCart();
+}
+
+function calculateCart() {
+  let subtotal = cart.reduce((s,x) => s + x.price*x.qty, 0);
+  let gst = cart.reduce((s,x) => s + x.price*x.qty*x.gst/100, 0);
+  return {subtotal, gst, cgst:gst/2, sgst:gst/2, total:subtotal+gst};
+}
+
+function renderCart() {
+  cartTable.innerHTML = cart.map(x => {
+    let base = x.price*x.qty;
+    let total = base + base*x.gst/100;
+    return `<tr>
+      <td>${safe(x.name)}</td>
+      <td>${x.qty}</td>
+      <td>${money(x.price)}</td>
+      <td>${x.gst}%</td>
+      <td>${money(total)}</td>
+      <td><button class="action red" onclick="removeCart(${x.id})">Remove</button></td>
+    </tr>`;
+  }).join("");
+
+  let t = calculateCart();
+  if(cart.length) {
+    cartTable.innerHTML += `<tr><td colspan="6" style="text-align:right">
+      Subtotal: ${money(t.subtotal)} | GST: ${money(t.gst)} | Total: ${money(t.total)}
+    </td></tr>`;
+  }
+}
+
+function saveBill() {
+  if(!cart.length) return alert("Bill में Medicine जोड़ें।");
+
+  let total = calculateCart().total;
+  let paid = Number(bPaid.value);
+
+  if(!Number.isFinite(paid) || paid < 0 || paid > total)
+    return alert("Paid Amount सही भरें।");
+
+  for(let x of cart) {
+    let m = data.medicines.find(y => y.id === x.id);
+    if(!m || m.qty < x.qty) return alert("Stock बदल गया है। दोबारा जाँचें।");
+  }
+
+  cart.forEach(x => {
+    let m = data.medicines.find(y => y.id === x.id);
+    m.qty -= x.qty;
+  });
+
+  let t = calculateCart();
+
+  let bill = {
+    invoice: data.nextInvoice++,
+    date: today(),
+    customer: bCustomer.value.trim() || "Walk-in Customer",
+    mobile: bMobile.value.trim(),
+    mode: bMode.value,
+    items: cart.map(x => ({...x})),
+    subtotal: t.subtotal,
+    gst: t.gst,
+    cgst: t.cgst,
+    sgst: t.sgst,
+    total: t.total,
+    paid,
+    due: t.total-paid
+  };
+
+  data.bills.push(bill);
+  lastBill = bill;
+  cart = [];
+  bPaid.value = 0;
+  renderCart();
+  prepareInvoice(bill);
+  saveData();
+  alert("Bill सफलतापूर्वक Save हो गया!");
+}
+
+function prepareInvoice(b) {
+  lastBill = b;
+  billPreview.innerHTML = `
+    <h2 style="text-align:center">MEDIPRICE MEDICAL STORE</h2>
+    <p style="text-align:center">Medicine Retail Invoice</p>
+    <hr>
+    <p><b>Invoice:</b> ${safe(b.invoice)}
+    <br><b>Date:</b> ${safe(b.date)}
+    <br><b>Customer:</b> ${safe(b.customer)}
+    <br><b>Mobile:</b> ${safe(b.mobile)}
+    <br><b>Payment:</b> ${safe(b.mode)}</p>
+    <div class="tablebox"><table>
+    <thead><tr><th>Medicine</th><th>Qty</th><th>Rate</th><th>GST</th><th>Amount</th></tr></thead>
+    <tbody>${b.items.map(x => `<tr>
+      <td>${safe(x.name)}</td><td>${x.qty}</td>
+      <td>${money(x.price)}</td><td>${x.gst}%</td>
+      <td>${money(x.price*x.qty*(1+x.gst/100))}</td>
+    </tr>`).join("")}</tbody></table></div>
+    <p style="text-align:right">
+    Subtotal: ${money(b.subtotal)}<br>
+    CGST: ${money(b.cgst)}<br>
+    SGST: ${money(b.sgst)}<br>
+    <b>Grand Total: ${money(b.total)}</b><br>
+    Paid: ${money(b.paid)}<br>
+    Due: ${money(b.due)}
+    </p>
+    <hr><p style="text-align:center">Thank You! Visit Again.</p>`;
+}
+
+function printBill() {
+  if(!lastBill) return alert("पहले Bill Save करें या History से Bill खोलें।");
+  window.print();
+}
+
+function addSupplier() {
+  let name = sName.value.trim();
+  if(!name) return alert("Supplier का नाम भरें।");
+  data.suppliers.push({
+    id: Date.now(), name,
+    mobile: sMobile.value.trim(),
+    address: sAddress.value.trim()
+  });
+  sName.value = sMobile.value = sAddress.value = "";
+  saveData();
+}
+
+function deleteSupplier(id) {
+  if(!confirm("Supplier हटाएँ?")) return;
+  data.suppliers = data.suppliers.filter(s => s.id !== id);
+  saveData();
+}
+
+function addCustomer() {
+  let name = cName.value.trim();
+  if(!name) return alert("Customer का नाम भरें।");
+  data.customers.push({
+    id: Date.now(), name, mobile: cMobile.value.trim()
+  });
+  cName.value = cMobile.value = "";
+  saveData();
+}
+
+function purchaseMedicine() {
+  let sid = Number(pSupplier.value);
+  let mid = Number(pMedicine.value);
+  let qty = Number(pQty.value);
+  let rate = Number(pRate.value);
+
+  let s = data.suppliers.find(x => x.id === sid);
+  let m = data.medicines.find(x => x.id === mid);
+
+  if(!s || !m) return alert("Supplier और Medicine चुनें।");
+  if(!Number.isInteger(qty) || qty < 1 || !Number.isFinite(rate) || rate < 0)
+    return alert("Quantity और Rate सही भरें।");
+
+  m.qty += qty;
+  m.buy = rate;
+
+  data.purchases.push({
+    date: today(), supplier: s.name,
+    medicine: m.name, qty, rate, total: qty*rate
+  });
+
+  saveData();
+  alert("Purchase Save हुआ और Stock बढ़ गया!");
+}
+
+function addExpense() {
+  let name = eName.value.trim();
+  let amount = Number(eAmount.value);
+  if(!name || !Number.isFinite(amount) || amount <= 0)
+    return alert("Expense की सही जानकारी भरें।");
+
+  data.expenses.push({date:today(), name, amount});
+  eName.value = eAmount.value = "";
+  saveData();
+}
+
+function renderAll() {
+  renderStock();
+  renderSelects();
+  renderCart();
+
+  supplierTable.innerHTML = data.suppliers.map(s => `
+    <tr><td>${safe(s.name)}</td><td>${safe(s.mobile)}</td>
+    <td>${safe(s.address)}</td>
+    <td><button class="action red" onclick="deleteSupplier(${s.id})">Delete</button></td></tr>
+  `).join("");
+
+  customerTable.innerHTML = data.customers.map(c => {
+    let due = data.bills.filter(b => b.mobile === c.mobile).reduce((a,b) => a+b.due,0);
+    return `<tr><td>${safe(c.name)}</td><td>${safe(c.mobile)}</td><td>${money(due)}</td></tr>`;
+  }).join("");
+
+  purchaseTable.innerHTML = data.purchases.map(p => `
+    <tr><td>${safe(p.date)}</td><td>${safe(p.supplier)}</td>
+    <td>${safe(p.medicine)}</td><td>${p.qty}</td>
+    <td>${money(p.rate)}</td><td>${money(p.total)}</td></tr>
+  `).join("");
+
+  expenseTable.innerHTML = data.expenses.map(e => `
+    <tr><td>${safe(e.date)}</td><td>${safe(e.name)}</td><td>${money(e.amount)}</td></tr>
+  `).join("");
+
+  billHistory.innerHTML = data.bills.map(b => `
+    <tr><td>${b.invoice}</td><td>${safe(b.date)}</td>
+    <td>${safe(b.customer)}</td><td>${money(b.total)}</td>
+    <td>${money(b.paid)}</td><td>${money(b.due)}</td>
+    <td><button class="action" onclick="viewBill(${b.invoice})">View / Print</button></td></tr>
+  `).join("");
+
+  let sales = data.bills.reduce((a,b) => a+b.total,0);
+  let due = data.bills.reduce((a,b) => a+b.due,0);
+  let exp = data.expenses.reduce((a,e) => a+e.amount,0);
+  let purchases = data.purchases.reduce((a,p) => a+p.total,0);
+  let low = data.medicines.filter(m => m.qty <= 5).length;
+
+  dSales.textContent = money(sales);
+  dBills.textContent = data.bills.length;
+  dMeds.textContent = data.medicines.length;
+  dLow.textContent = low;
+  dDue.textContent = money(due);
+  dExp.textContent = money(exp);
+
+  rSales.textContent = money(sales);
+  rPurchase.textContent = money(purchases);
+  rExpense.textContent = money(exp);
+  rDue.textContent = money(due);
+
+  let alerts = [];
+  data.medicines.forEach(m => {
+    if(m.qty <= 5) alerts.push("Low Stock: "+safe(m.name)+" ("+m.qty+")");
+    if(m.expiry) {
+      let days = (new Date(m.expiry+"T00:00:00") - new Date(today()+"T00:00:00"))/86400000;
+      if(days < 0) alerts.push("Expired: "+safe(m.name));
+      else if(days <= 90) alerts.push("Expiry Alert: "+safe(m.name)+" ("+Math.ceil(days)+" days)");
+    }
+  });
+  document.getElementById("alerts").innerHTML =
+    alerts.length ? alerts.map(a => `<p class="notice">${a}</p>`).join("") : "अभी कोई अलर्ट नहीं।";
+}
+
+function viewBill(invoice) {
+  let b = data.bills.find(x => x.invoice === invoice);
+  if(!b) return alert("Bill नहीं मिला।");
+  showPage("billing", document.querySelectorAll("nav button")[1]);
+  prepareInvoice(b);
+}
+
+function downloadBackup() {
+  let file = new Blob([JSON.stringify(data,null,2)], {type:"application/json"});
+  let url = URL.createObjectURL(file);
+  let a = document.createElement("a");
+  a.href = url;
+  a.download = "MediPrice-Backup-"+today()+".json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function restoreBackup() {
+  let file = restoreFile.files[0];
+  if(!file) return alert("पहले Backup JSON फाइल चुनें।");
+  if(!confirm("Restore करने से मौजूदा डेटा बदल जाएगा। जारी रखें?")) return;
+
+  let reader = new FileReader();
+  reader.onload = () => {
+    try {
+      let d = JSON.parse(reader.result);
+      let keys = ["medicines","suppliers","customers","purchases","expenses","bills"];
+      if(!d || !keys.every(k => Array.isArray(d[k])) ||
+         !Number.isInteger(d.nextInvoice) || d.nextInvoice < 1)
+        throw new Error("Invalid backup");
+
+      data = d;
+      lastBill = null;
+      cart = [];
+      localStorage.setItem(KEY, JSON.stringify(data));
+      renderAll();
+      alert("Backup Restore हो गया!");
+    } catch(e) {
+      alert("Backup फाइल सही नहीं है।");
+    }
+  };
+  reader.readAsText(file);
+}
+
+renderAll();
+</script>
+
+</body>
+</html>
+
